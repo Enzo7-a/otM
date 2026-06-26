@@ -267,3 +267,326 @@ button:hover {
         padding: 10px;
     }
 }
+/* ================= Mode Chrono + Combo de feu ================= */
+:root {
+    --dial-track: rgba(0, 0, 0, 0.08);
+}
+
+body.dark-theme {
+    --dial-track: rgba(255, 255, 255, 0.10);
+}
+
+#chrono-toggle {
+    margin-top: 5px;
+    background-color: transparent;
+    color: var(--text-color);
+    border: 1px solid var(--border-color);
+    padding: 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: bold;
+    transition: all 0.2s;
+}
+
+#chrono-toggle:hover {
+    background-color: var(--scrambled-bg);
+}
+
+#chrono-toggle.actif {
+    border-color: #ff7a00;
+    color: #ff7a00;
+    box-shadow: 0 0 8px rgba(255, 122, 0, 0.4);
+}
+
+.chrono-area {
+    --fire-1: #ff2d00;
+    --fire-2: #ff7a00;
+    --fire-3: #ffb627;
+    --fire-4: #ffe785;
+    --glow-color: #ff7a1a;
+    --glow-size: 8;
+    --combo-scale: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-top: 24px;
+}
+
+.chrono-area[hidden] {
+    display: none;
+}
+
+.chrono-area.is-purple {
+    --fire-1: #5b00d6;
+    --fire-2: #8a1fff;
+    --fire-3: #b65cff;
+    --fire-4: #f0c2ff;
+    --glow-color: #b14dff;
+}
+
+.fire-dial {
+    position: relative;
+    width: 220px;
+    height: 220px;
+}
+
+.fire-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    overflow: visible;
+}
+
+.dial-track {
+    fill: none;
+    stroke: var(--dial-track);
+    stroke-width: 12;
+}
+
+.dial-fire {
+    fill: none;
+    stroke: url(#fireGrad);
+    stroke-width: 12;
+    stroke-linecap: round;
+}
+
+.stop-1 { stop-color: var(--fire-1); }
+.stop-2 { stop-color: var(--fire-2); }
+.stop-3 { stop-color: var(--fire-3); }
+.stop-4 { stop-color: var(--fire-4); }
+
+.ember { fill: url(#emberGrad); }
+.ember-1 { stop-color: #ffffff; }
+.ember-2 { stop-color: var(--fire-4); }
+.ember-3 { stop-color: var(--fire-2); }
+.ember-4 { stop-color: var(--fire-1); stop-opacity: 0; }
+
+.fire-glow {
+    filter:
+        drop-shadow(0 0 calc(var(--glow-size) * 0.5px) var(--glow-color))
+        drop-shadow(0 0 calc(var(--glow-size) * 1px) var(--glow-color));
+}
+
+.dial-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.combo-num {
+    font-size: 54px;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--glow-color);
+    transform: scale(var(--combo-scale));
+    text-shadow: 0 0 12px var(--glow-color);
+}
+
+.combo-label {
+    font-size: 12px;
+    letter-spacing: 3px;
+    font-weight: 700;
+    color: var(--hint-color);
+    margin: 4px 0 0 0;
+}
+
+.time-left {
+    margin: 10px 0 0 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-color);
+    font-variant-numeric: tabular-nums;
+}
+
+.chrono-area.is-urgent .time-left {
+    color: var(--fire-1);
+}
+
+.points-pop {
+    position: absolute;
+    left: 50%;
+    top: 42%;
+    transform: translate(-50%, -50%);
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--glow-color);
+    text-shadow: 0 0 10px var(--glow-color);
+    pointer-events: none;
+}
+
+.chrono-area.is-out .fire-glow {
+    opacity: 0;
+    filter: none;
+    transition: opacity 0.4s ease;
+}
+
+.chrono-area.is-out .dial-fire {
+    stroke: #8a8a8a;
+    opacity: 0.35;
+}
+
+.chrono-area.is-out .ember {
+    opacity: 0;
+}
+
+.chrono-area.is-out .combo-num {
+    color: var(--hint-color);
+    text-shadow: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .fire-glow {
+        animation: fireFlicker 1.4s ease-in-out infinite;
+    }
+
+    .ember {
+        animation: emberPulse 1.2s ease-in-out infinite;
+        transform-box: fill-box;
+        transform-origin: center;
+    }
+
+    .chrono-area.is-urgent .fire-glow {
+        animation-duration: 0.5s;
+    }
+
+    .chrono-area.is-urgent .dial-center {
+        animation: shake 0.5s ease-in-out infinite;
+    }
+
+    .combo-num.pop {
+        animation: comboPop 0.35s ease;
+    }
+
+    .chrono-area.is-flare .fire-glow {
+        animation: flareBoost 0.55s ease;
+    }
+
+    .chrono-area.is-flare .ember {
+        animation: emberFlare 0.55s ease;
+    }
+
+    .points-pop {
+        animation: pointsFloat 0.9s ease forwards;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .points-pop {
+        animation: pointsFloatStatic 0.9s linear forwards;
+    }
+}
+
+@keyframes fireFlicker {
+    0%, 100% { filter: drop-shadow(0 0 calc(var(--glow-size) * 0.45px) var(--glow-color)) drop-shadow(0 0 calc(var(--glow-size) * 0.9px) var(--glow-color)); }
+    20% { filter: drop-shadow(0 0 calc(var(--glow-size) * 0.7px) var(--glow-color)) drop-shadow(0 0 calc(var(--glow-size) * 1.3px) var(--glow-color)); }
+    45% { filter: drop-shadow(0 0 calc(var(--glow-size) * 0.4px) var(--glow-color)) drop-shadow(0 0 calc(var(--glow-size) * 0.8px) var(--glow-color)); }
+    70% { filter: drop-shadow(0 0 calc(var(--glow-size) * 0.85px) var(--glow-color)) drop-shadow(0 0 calc(var(--glow-size) * 1.6px) var(--glow-color)); }
+}
+
+@keyframes emberPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.25); }
+}
+
+@keyframes comboPop {
+    0% { transform: scale(var(--combo-scale)); }
+    40% { transform: scale(calc(var(--combo-scale) * 1.45)); }
+    100% { transform: scale(var(--combo-scale)); }
+}
+
+@keyframes flareBoost {
+    0% { filter: drop-shadow(0 0 calc(var(--glow-size) * 0.6px) var(--glow-color)) drop-shadow(0 0 calc(var(--glow-size) * 1.1px) var(--glow-color)); }
+    35% { filter: drop-shadow(0 0 calc(var(--glow-size) * 1.6px) var(--glow-color)) drop-shadow(0 0 calc(var(--glow-size) * 3px) var(--glow-color)); }
+    100% { filter: drop-shadow(0 0 calc(var(--glow-size) * 0.6px) var(--glow-color)) drop-shadow(0 0 calc(var(--glow-size) * 1.1px) var(--glow-color)); }
+}
+
+@keyframes emberFlare {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.8); }
+    100% { transform: scale(1); }
+}
+
+@keyframes pointsFloat {
+    0% { opacity: 0; transform: translate(-50%, -40%) scale(0.7); }
+    20% { opacity: 1; transform: translate(-50%, -60%) scale(1.1); }
+    100% { opacity: 0; transform: translate(-50%, -160%) scale(1); }
+}
+
+@keyframes pointsFloatStatic {
+    0% { opacity: 1; transform: translate(-50%, -50%); }
+    100% { opacity: 0; transform: translate(-50%, -120%); }
+}
+
+@keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-2px); }
+    75% { transform: translateX(2px); }
+}
+
+@media (max-width: 950px) {
+    .fire-dial {
+        width: 170px;
+        height: 170px;
+    }
+
+    .combo-num {
+        font-size: 42px;
+    }
+}
+
+/* ================= Records, son, confettis ================= */
+#score-display .score-line {
+    font-size: 24px;
+    font-weight: bold;
+}
+
+#records {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--hint-color);
+    line-height: 1.4;
+}
+
+#sound-toggle {
+    background-color: transparent;
+    color: var(--text-color);
+    border: 1px solid var(--border-color);
+    padding: 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: bold;
+    transition: all 0.2s;
+}
+
+#sound-toggle:hover {
+    background-color: var(--scrambled-bg);
+}
+
+.confetti-piece {
+    position: fixed;
+    top: 12vh;
+    width: 9px;
+    height: 14px;
+    border-radius: 2px;
+    z-index: 50;
+    pointer-events: none;
+    opacity: 0;
+    animation: confettiFall 1.3s ease-in forwards;
+}
+
+@keyframes confettiFall {
+    0% { opacity: 1; transform: translate(0, 0) rotate(0deg); }
+    100% { opacity: 0; transform: translate(calc(var(--dx) * 40vw), 82vh) rotate(var(--rot)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .confetti-piece { display: none; }
+}

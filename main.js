@@ -123,6 +123,37 @@ const listeMots = [
 let motOriginal = "";
 let score = 0;
 
+let mode = 'classique';            // 'classique' | 'chrono' | 'survie'
+let chronoActif = false;
+let combo = 0;
+let comboMaxManche = 0;
+let scoreManche = 0;
+let tempsTotal = 0;
+let tempsRestant = 0;
+let dernierTemps = null;
+let dernierTicSec = 99;
+let rafId = null;
+let sonActif = true;
+
+let meilleurCombo = 0;
+let recordSurvie = 0;
+let motEnOr = false;
+let vitesseActive = false;
+
+const RAYON = 100;
+const CIRCONFERENCE = 2 * Math.PI * RAYON;
+
+const zoneChrono = document.getElementById('chrono-area');
+const comboNumEl = document.getElementById('combo-num');
+const tempsRestantEl = document.getElementById('time-left');
+const anneauFeu = document.querySelector('.dial-fire');
+const braise = document.querySelector('.ember');
+const deplacementFlamme = document.getElementById('flameDisplace');
+
+function estTempsLimite() {
+    return mode === 'chrono' || mode === 'survie';
+}
+
 function obtenirMotsFiltres() {
     const categorie = document.getElementById('difficulty').value;
     
@@ -149,6 +180,8 @@ function brouillerMot(mot) {
 }
 
 function demarrerJeu() {
+    arreterChrono();
+
     const motsDisponibles = obtenirMotsFiltres();
     const listeAUtiliser = motsDisponibles.length > 0 ? motsDisponibles : listeMots;
     const indexAleatoire = Math.floor(Math.random() * listeAUtiliser.length);
@@ -157,11 +190,32 @@ function demarrerJeu() {
     motOriginal = motTire.charAt(0).toUpperCase() + motTire.slice(1);
     
     let motBrouille = brouillerMot(motOriginal);
-    document.getElementById('scrambled-word-display').textContent = motBrouille;
+    let tentatives = 0;
+    while (motBrouille === motOriginal && motOriginal.length > 1 && tentatives < 10) {
+        motBrouille = brouillerMot(motOriginal);
+        tentatives++;
+    }
+    const affichageMot = document.getElementById('scrambled-word-display');
+    affichageMot.textContent = motBrouille;
+
+    motEnOr = Math.random() < 0.18;
+    affichageMot.classList.toggle('mot-or', motEnOr);
+    document.getElementById('or-badge').hidden = !motEnOr;
     
     document.getElementById('user-input').value = "";
     document.getElementById('message').textContent = "";
-    document.getElementById('next-btn').style.display = "none";
+    const boutonSuivant = document.getElementById('next-btn');
+    boutonSuivant.style.display = "none";
+    boutonSuivant.textContent = "Mot suivant";
+
+    if (estTempsLimite()) {
+        zoneChrono.hidden = false;
+        definirIntensiteCombo();
+        lancerChrono();
+    } else {
+        zoneChrono.hidden = true;
+    }
+
     document.getElementById('user-input').focus();
 }
 
@@ -172,15 +226,51 @@ function verifierProposition() {
     if (proposition === "") return;
 
     if (proposition.toLowerCase() === motOriginal.toLowerCase()) {
-        elementMessage.textContent = `Bravo ! Le mot était bien "${motOriginal}".`;
-        elementMessage.style.color = "var(--success-color)";
+        if (estTempsLimite()) {
+            combo++;
+            if (combo > comboMaxManche) comboMaxManche = combo;
+            majMeilleurCombo();
+
+            const bonusTemps = Math.floor(tempsRestant / 1000) * 3;
+            let pointsGagnes = Math.round((10 + bonusTemps) * combo);
+            if (motEnOr) pointsGagnes *= 2;
+            score += pointsGagnes;
+            scoreManche += pointsGagnes;
+            document.getElementById('score').textContent = score;
+
+            arreterChrono();
+            definirIntensiteCombo();
+            flareFeu();
+            popCombo();
+            popPoints(pointsGagnes);
+            sonBonne(combo);
+            if (motEnOr) { sonOr(); confettis(); }
+            else if (combo === 5 || combo === 10 || combo === 25) confettis();
+
+            elementMessage.textContent = motEnOr
+                ? `Mot en or ! Combo x${combo}, +${pointsGagnes} points !`
+                : `Combo x${combo} ! +${pointsGagnes} points.`;
+            elementMessage.style.color = "var(--success-color)";
+        } else {
+            const gain = motEnOr ? 2 : 1;
+            score += gain;
+            document.getElementById('score').textContent = score;
+            sonBonne(1);
+            if (motEnOr) sonOr();
+            elementMessage.textContent = motEnOr
+                ? `Mot en or ! +2 points. Le mot était "${motOriginal}".`
+                : `Bravo ! Le mot était bien "${motOriginal}".`;
+            elementMessage.style.color = "var(--success-color)";
+        }
         document.getElementById('next-btn').style.display = "inline-block";
-        
-        score++;
-        document.getElementById('score').textContent = score;
     } else {
-        elementMessage.textContent = "Ce n'est pas le bon mot. Réessaie !";
-        elementMessage.style.color = "var(--error-color)";
+        if (mode === 'survie') {
+            finManche("Mauvaise réponse");
+        } else {
+            sonRate();
+            elementMessage.textContent = "Ce n'est pas le bon mot. Réessaie !";
+            elementMessage.style.color = "var(--error-color)";
+        }
     }
 }
 
@@ -199,10 +289,18 @@ function changerTheme() {
 
 document.getElementById('submit-btn').addEventListener('click', verifierProposition);
 document.getElementById('next-btn').addEventListener('click', demarrerJeu);
-document.getElementById('change-word-btn').addEventListener('click', demarrerJeu);
+document.getElementById('change-word-btn').addEventListener('click', function () {
+    reinitialiserManche();
+    demarrerJeu();
+});
 document.getElementById('theme-toggle').addEventListener('click', changerTheme);
+document.getElementById('sound-toggle').addEventListener('click', basculerSon);
+document.getElementById('mode-select').addEventListener('change', changerMode);
 
-document.getElementById('difficulty').addEventListener('change', demarrerJeu);
+document.getElementById('difficulty').addEventListener('change', function () {
+    reinitialiserManche();
+    demarrerJeu();
+});
 
 document.addEventListener('keydown', function(evenement) {
     if (evenement.key === 'Enter') {
@@ -216,4 +314,290 @@ document.addEventListener('keydown', function(evenement) {
     }
 });
 
-window.onload = demarrerJeu;
+window.onload = function () {
+    chargerRecords();
+    demarrerJeu();
+};
+// ================= Mode Chrono + Combo de feu =================
+
+function definirIntensiteCombo() {
+    comboNumEl.textContent = combo;
+    const glow = 8 + Math.min(combo, 12) * 2.4;
+    const scale = 1 + Math.min(combo, 12) * 0.03;
+    zoneChrono.style.setProperty('--glow-size', glow);
+    zoneChrono.style.setProperty('--combo-scale', scale);
+    if (deplacementFlamme) {
+        deplacementFlamme.setAttribute('scale', 3 + Math.min(combo, 12) * 0.9);
+    }
+    if (combo >= 10) {
+        zoneChrono.classList.add('is-purple');
+    } else {
+        zoneChrono.classList.remove('is-purple');
+    }
+}
+
+function mettreAJourAnneau(fraction) {
+    if (fraction < 0) fraction = 0;
+    if (fraction > 1) fraction = 1;
+
+    anneauFeu.style.strokeDasharray = CIRCONFERENCE;
+    anneauFeu.style.strokeDashoffset = CIRCONFERENCE * (1 - fraction);
+
+    const angle = (-90 + 360 * fraction) * Math.PI / 180;
+    const x = 120 + RAYON * Math.cos(angle);
+    const y = 120 + RAYON * Math.sin(angle);
+    braise.setAttribute('cx', x.toFixed(2));
+    braise.setAttribute('cy', y.toFixed(2));
+    braise.style.opacity = fraction > 0.01 ? '1' : '0';
+
+    tempsRestantEl.textContent = (tempsRestant / 1000).toFixed(1) + 's';
+
+    if (tempsRestant <= 3000) {
+        zoneChrono.classList.add('is-urgent');
+    } else {
+        zoneChrono.classList.remove('is-urgent');
+    }
+}
+
+function boucleChrono(timestamp) {
+    if (!chronoActif) return;
+    if (dernierTemps === null) dernierTemps = timestamp;
+    const delta = timestamp - dernierTemps;
+    dernierTemps = timestamp;
+    tempsRestant -= delta;
+
+    const sec = Math.ceil(tempsRestant / 1000);
+    if (sec <= 3 && sec > 0 && sec !== dernierTicSec) {
+        dernierTicSec = sec;
+        sonTic();
+    }
+
+    if (tempsRestant <= 0) {
+        tempsRestant = 0;
+        mettreAJourAnneau(0);
+        tempsEcoule();
+        return;
+    }
+    mettreAJourAnneau(tempsRestant / tempsTotal);
+    rafId = requestAnimationFrame(boucleChrono);
+}
+
+function lancerChrono() {
+    tempsTotal = Math.min(15000, Math.max(5000, Math.round(4 + motOriginal.length * 0.8) * 1000));
+    tempsRestant = tempsTotal;
+    dernierTemps = null;
+    dernierTicSec = 99;
+    chronoActif = true;
+    zoneChrono.classList.remove('is-out');
+    mettreAJourAnneau(1);
+    rafId = requestAnimationFrame(boucleChrono);
+}
+
+function arreterChrono() {
+    chronoActif = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+}
+
+function tempsEcoule() {
+    if (mode === 'survie') {
+        finManche("Temps écoulé");
+        return;
+    }
+    arreterChrono();
+    combo = 0;
+    definirIntensiteCombo();
+    zoneChrono.classList.add('is-out');
+    sonFin();
+
+    const elementMessage = document.getElementById('message');
+    elementMessage.textContent = `Temps écoulé ! Le mot était "${motOriginal}".`;
+    elementMessage.style.color = "var(--error-color)";
+    document.getElementById('next-btn').style.display = "inline-block";
+}
+
+function flareFeu() {
+    zoneChrono.classList.remove('is-flare');
+    void zoneChrono.offsetWidth;
+    zoneChrono.classList.add('is-flare');
+    setTimeout(() => zoneChrono.classList.remove('is-flare'), 600);
+}
+
+function popCombo() {
+    comboNumEl.classList.remove('pop');
+    void comboNumEl.offsetWidth;
+    comboNumEl.classList.add('pop');
+}
+
+function popPoints(points) {
+    const pop = document.createElement('span');
+    pop.className = 'points-pop';
+    pop.textContent = '+' + points;
+    zoneChrono.querySelector('.fire-dial').appendChild(pop);
+    setTimeout(() => pop.remove(), 950);
+}
+
+function reinitialiserManche() {
+    combo = 0;
+    comboMaxManche = 0;
+    scoreManche = 0;
+    definirIntensiteCombo();
+}
+
+function changerMode() {
+    mode = document.getElementById('mode-select').value;
+    reinitialiserManche();
+    demarrerJeu();
+}
+
+function finManche(raison) {
+    arreterChrono();
+    zoneChrono.classList.add('is-out');
+    sonFin();
+
+    const record = scoreManche > recordSurvie;
+    if (record) {
+        recordSurvie = scoreManche;
+        sauvegarderRecords();
+        majAffichageRecords();
+        sonRecord();
+        confettis();
+    }
+
+    const elementMessage = document.getElementById('message');
+    let txt = `${raison} ! Manche : x${comboMaxManche}, ${scoreManche} pts.`;
+    if (record) txt += " Nouveau record !";
+    elementMessage.textContent = txt;
+    elementMessage.style.color = "var(--error-color)";
+
+    combo = 0;
+    comboMaxManche = 0;
+    scoreManche = 0;
+
+    const btn = document.getElementById('next-btn');
+    btn.textContent = "Rejouer";
+    btn.style.display = "inline-block";
+}
+
+// ----- Records persistants (localStorage) -----
+
+function chargerRecords() {
+    try {
+        meilleurCombo = parseInt(localStorage.getItem('devineMot_meilleurCombo')) || 0;
+        recordSurvie = parseInt(localStorage.getItem('devineMot_recordSurvie')) || 0;
+        const s = localStorage.getItem('devineMot_son');
+        if (s !== null) sonActif = s === '1';
+    } catch (e) { /* localStorage indisponible */ }
+    majAffichageRecords();
+    majBoutonSon();
+}
+
+function sauvegarderRecords() {
+    try {
+        localStorage.setItem('devineMot_meilleurCombo', meilleurCombo);
+        localStorage.setItem('devineMot_recordSurvie', recordSurvie);
+    } catch (e) { /* localStorage indisponible */ }
+}
+
+function majMeilleurCombo() {
+    if (combo > meilleurCombo) {
+        meilleurCombo = combo;
+        sauvegarderRecords();
+        majAffichageRecords();
+    }
+}
+
+function majAffichageRecords() {
+    const bc = document.getElementById('best-combo');
+    const bs = document.getElementById('best-survival');
+    if (bc) bc.textContent = meilleurCombo;
+    if (bs) bs.textContent = recordSurvie;
+}
+
+// ----- Sons (Web Audio, aucun fichier requis) -----
+
+let audioCtx = null;
+
+function getAudio() {
+    if (!sonActif) return null;
+    if (!audioCtx) {
+        try {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        } catch (e) {
+            return null;
+        }
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+}
+
+function bip(freq, duree, type, volume, decalage) {
+    const ctx = getAudio();
+    if (!ctx) return;
+    const t0 = ctx.currentTime + (decalage || 0);
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.setValueAtTime(freq, t0);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(volume || 0.2, t0 + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duree);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + duree + 0.02);
+}
+
+function sonBonne(c) {
+    const note = 440 * Math.pow(2, Math.min(c, 16) / 12);
+    bip(note, 0.12, 'triangle', 0.22, 0);
+    bip(note * 1.5, 0.14, 'triangle', 0.16, 0.05);
+}
+
+function sonRate() {
+    bip(160, 0.18, 'sawtooth', 0.18, 0);
+    bip(120, 0.22, 'sawtooth', 0.16, 0.04);
+}
+
+function sonTic() {
+    bip(900, 0.04, 'square', 0.12, 0);
+}
+
+function sonFin() {
+    bip(330, 0.18, 'sawtooth', 0.2, 0);
+    bip(247, 0.2, 'sawtooth', 0.2, 0.12);
+    bip(165, 0.32, 'sawtooth', 0.2, 0.26);
+}
+
+function sonRecord() {
+    [523, 659, 784, 1047].forEach((n, i) => bip(n, 0.16, 'triangle', 0.2, i * 0.09));
+}
+
+function basculerSon() {
+    sonActif = !sonActif;
+    try { localStorage.setItem('devineMot_son', sonActif ? '1' : '0'); } catch (e) {}
+    majBoutonSon();
+    if (sonActif) sonBonne(1);
+}
+
+function majBoutonSon() {
+    const btn = document.getElementById('sound-toggle');
+    if (btn) btn.textContent = sonActif ? "Son : On" : "Son : Off";
+}
+
+// ----- Confettis (paliers et records) -----
+
+function confettis() {
+    const couleurs = ['#ff7a00', '#ffd000', '#ff2d00', '#8a1fff', '#00c2ff', '#28a745'];
+    for (let i = 0; i < 36; i++) {
+        const piece = document.createElement('div');
+        piece.className = 'confetti-piece';
+        piece.style.background = couleurs[i % couleurs.length];
+        piece.style.left = (45 + Math.random() * 10) + 'vw';
+        piece.style.setProperty('--dx', (Math.random() * 2 - 1).toFixed(2));
+        piece.style.setProperty('--rot', (Math.random() * 720 - 360) + 'deg');
+        piece.style.animationDelay = (Math.random() * 0.15).toFixed(2) + 's';
+        document.body.appendChild(piece);
+        setTimeout(() => piece.remove(), 1500);
+    }
+}

@@ -9,7 +9,11 @@
 <body>
     <div id="sidebar">
         <div id="score-display">
-            Score : <span id="score">0</span>
+            <div class="score-line">Score : <span id="score">0</span></div>
+            <div id="records">
+                <span>Combo max : x<span id="best-combo">0</span></span>
+                <span>Record survie : <span id="best-survival">0</span></span>
+            </div>
         </div>
         
         <div class="controls">
@@ -22,6 +26,14 @@
                 <option value="dix">Exactement 10 lettres</option>
             </select>
             
+            <label for="mode-select">Mode :</label>
+            <select id="mode-select">
+                <option value="classique">Classique</option>
+                <option value="chrono">Chrono</option>
+                <option value="survie">Survie (mort subite)</option>
+            </select>
+
+            <button id="sound-toggle">Son : On</button>
             <button id="theme-toggle">Thème Sombre</button>
         </div>
     </div>
@@ -35,6 +47,45 @@
             <div class="word-wrapper">
                 <p id="scrambled-word-display">Chargement...</p>
                 <button id="change-word-btn" title="Changer de mot">↻</button>
+            </div>
+
+            <div id="chrono-area" class="chrono-area" hidden aria-label="Chronomètre et combo">
+                <div class="fire-dial">
+                    <svg class="fire-svg" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="fireGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop class="stop-4" offset="0%"></stop>
+                                <stop class="stop-3" offset="38%"></stop>
+                                <stop class="stop-2" offset="72%"></stop>
+                                <stop class="stop-1" offset="100%"></stop>
+                            </linearGradient>
+                            <radialGradient id="emberGrad">
+                                <stop class="ember-1" offset="0%"></stop>
+                                <stop class="ember-2" offset="35%"></stop>
+                                <stop class="ember-3" offset="70%"></stop>
+                                <stop class="ember-4" offset="100%"></stop>
+                            </radialGradient>
+                            <filter id="flameWobble" x="-30%" y="-30%" width="160%" height="160%">
+                                <feTurbulence type="fractalNoise" baseFrequency="0.018 0.045" numOctaves="2" seed="7" result="noise">
+                                    <animate attributeName="baseFrequency" dur="7s" values="0.018 0.045;0.03 0.075;0.02 0.05;0.018 0.045" repeatCount="indefinite"></animate>
+                                </feTurbulence>
+                                <feDisplacementMap id="flameDisplace" in="SourceGraphic" in2="noise" scale="6" xChannelSelector="R" yChannelSelector="G"></feDisplacementMap>
+                            </filter>
+                        </defs>
+                        <circle class="dial-track" cx="120" cy="120" r="100"></circle>
+                        <g class="fire-glow">
+                            <g filter="url(#flameWobble)">
+                                <circle class="dial-fire" cx="120" cy="120" r="100" transform="rotate(-90 120 120)"></circle>
+                                <circle class="ember" cx="120" cy="20" r="9"></circle>
+                            </g>
+                        </g>
+                    </svg>
+                    <div class="dial-center">
+                        <span class="combo-num" id="combo-num">0</span>
+                        <span class="combo-label">COMBO</span>
+                        <span class="time-left" id="time-left">0.0s</span>
+                    </div>
+                </div>
             </div>
         </div>
         
