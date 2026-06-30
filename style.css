@@ -590,3 +590,46 @@ body.dark-theme {
 @media (prefers-reduced-motion: reduce) {
     .confetti-piece { display: none; }
 }
+
+/* ================= Mot en or ================= */
+.or-badge {
+    display: inline-block;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: #5a3d00;
+    background: linear-gradient(90deg, #ffb300, #fff3a0, #ffd700, #fff3a0, #ffb300);
+    background-size: 200% auto;
+    padding: 4px 14px;
+    border-radius: 999px;
+    margin-bottom: 16px;
+    box-shadow: 0 0 14px rgba(255, 200, 0, 0.6);
+    animation: orShimmer 2.5s linear infinite;
+}
+
+.or-badge[hidden] {
+    display: none;
+}
+
+#scrambled-word-display.mot-or {
+    background: linear-gradient(90deg, #ffb300, #fff3a0, #ffd700, #fff3a0, #ffb300);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 0 12px rgba(255, 200, 0, 0.55));
+    animation: orShimmer 2.5s linear infinite;
+}
+
+@keyframes orShimmer {
+    0% { background-position: 0% center; }
+    100% { background-position: 200% center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .or-badge,
+    #scrambled-word-display.mot-or {
+        animation: none;
+    }
+}

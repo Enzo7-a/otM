@@ -350,7 +350,7 @@ function mettreAJourAnneau(fraction) {
     braise.setAttribute('cy', y.toFixed(2));
     braise.style.opacity = fraction > 0.01 ? '1' : '0';
 
-    tempsRestantEl.textContent = (tempsRestant / 1000).toFixed(1) + 's';
+    tempsRestantEl.textContent = (vitesseActive ? '⚡ ' : '') + (tempsRestant / 1000).toFixed(1) + 's';
 
     if (tempsRestant <= 3000) {
         zoneChrono.classList.add('is-urgent');
@@ -383,7 +383,10 @@ function boucleChrono(timestamp) {
 }
 
 function lancerChrono() {
-    tempsTotal = Math.min(15000, Math.max(5000, Math.round(4 + motOriginal.length * 0.8) * 1000));
+    const facteur = Math.max(0.45, 1 - combo * 0.05);
+    vitesseActive = facteur < 0.999;
+    const base = Math.round(4 + motOriginal.length * 0.8) * 1000;
+    tempsTotal = Math.min(15000, Math.max(2500, Math.round(base * facteur)));
     tempsRestant = tempsTotal;
     dernierTemps = null;
     dernierTicSec = 99;
@@ -571,6 +574,10 @@ function sonFin() {
 
 function sonRecord() {
     [523, 659, 784, 1047].forEach((n, i) => bip(n, 0.16, 'triangle', 0.2, i * 0.09));
+}
+
+function sonOr() {
+    [784, 988, 1319].forEach((n, i) => bip(n, 0.12, 'triangle', 0.18, i * 0.06));
 }
 
 function basculerSon() {
